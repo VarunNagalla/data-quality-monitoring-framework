@@ -1,0 +1,106 @@
+# Data-quality rules for the synthetic claims feed.
+# threshold = the highest failure rate (share of rows) still accepted before the rule turns red.
+tables:
+  members: members.csv
+  claims: claims.csv
+
+rules:
+  - id: CLM_001
+    table: claims
+    check: not_null
+    column: member_id
+    dimension: completeness
+    severity: critical
+    threshold: 0.0
+    description: Every claim must belong to a member
+
+  - id: CLM_002
+    table: claims
+    check: unique
+    column: claim_id
+    dimension: uniqueness
+    severity: critical
+    threshold: 0.0
+    description: Claim ids are unique within a batch
+
+  - id: CLM_003
+    table: claims
+    check: accepted_values
+    column: claim_status
+    values: [paid, denied, pending]
+    dimension: validity
+    severity: high
+    threshold: 0.001
+    description: Claim status uses the agreed code list
+
+  - id: CLM_004
+    table: claims
+    check: in_range
+    column: billed_amount
+    min: 0
+    max: 250000
+    dimension: validity
+    severity: high
+    threshold: 0.0
+    description: Billed amount is between $0 and $250,000
+
+  - id: CLM_005
+    table: claims
+    check: compare_columns
+    column: paid_amount
+    other: billed_amount
+    op: "<="
+    dimension: consistency
+    severity: high
+    threshold: 0.001
+    description: Paid amount never exceeds billed amount
+
+  - id: CLM_006
+    table: claims
+    check: not_in_future
+    column: service_date
+    as_of_column: received_date
+    dimension: timeliness
+    severity: medium
+    threshold: 0.002
+    description: Service date is not after the date the claim was received
+
+  - id: CLM_007
+    table: claims
+    check: foreign_key
+    column: member_id
+    ref_table: members
+    ref_column: member_id
+    dimension: integrity
+    severity: critical
+    threshold: 0.0
+    description: Claim member exists in the member file
+
+  - id: MEM_001
+    table: members
+    check: unique
+    column: member_id
+    dimension: uniqueness
+    severity: critical
+    threshold: 0.0
+    description: Member ids are unique
+
+  - id: MEM_002
+    table: members
+    check: regex
+    column: email
+    pattern: "[^@\\s]+@[^@\\s]+\\.[a-z]{2,}"
+    dimension: validity
+    severity: low
+    threshold: 0.01
+    description: Member email looks like an email address
+
+  - id: MEM_003
+    table: members
+    check: accepted_values
+    column: plan_code
+    values: [HMO, PPO, EPO, HDHP]
+    dimension: validity
+    severity: medium
+    threshold: 0.0
+    description: Plan code is a known plan
